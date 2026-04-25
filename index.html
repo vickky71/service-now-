@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Motherson – ServiceNow Ticket Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#04080f;
+    --panel:#0b1220;
+    --panel2:#0f1a2e;
+    --border:#1a2d4a;
+    --accent:#00b4d8;
+    --accent2:#f72585;
+    --accent3:#7b2fff;
+    --accent4:#06d6a0;
+    --warn:#ff9f1c;
+    --text:#e8f1ff;
+    --text2:#7a95b8;
+    --snow-red:#cc3300;
+  }
+  body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+  
+  /* Background grid */
+  body::before{
+    content:'';position:fixed;inset:0;
+    background-image:linear-gradient(rgba(0,180,216,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,180,216,0.04) 1px,transparent 1px);
+    background-size:40px 40px;pointer-events:none;z-index:0
+  }
+
+  /* Header */
+  .header{
+    position:relative;z-index:10;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:16px 32px;
+    background:linear-gradient(90deg,#0b1220 0%,#0d1929 100%);
+    border-bottom:1px solid var(--border);
+    box-shadow:0 2px 24px rgba(0,180,216,0.08)
+  }
+  .logo-area{display:flex;align-items:center;gap:20px}
+  .motherson-logo{
+    display:flex;align-items:center;gap:10px;
+    font-family:'Rajdhani',sans-serif;font-weight:700;font-size:22px;letter-spacing:2px;
+    color:var(--text)
+  }
+  .motherson-logo .m-icon{
+    width:38px;height:38px;background:linear-gradient(135deg,#00b4d8,#7b2fff);
+    border-radius:8px;display:flex;align-items:center;justify-content:center;
+    font-size:18px;font-weight:700;color:#fff;flex-shrink:0
+  }
+  .divider-v{width:1px;height:36px;background:var(--border)}
+  .snow-badge{
+    display:flex;align-items:center;gap:8px;
+    background:var(--panel2);border:1px solid var(--border);
+    border-radius:8px;padding:6px 14px
+  }
+  .snow-icon{
+    width:28px;height:28px;background:#cc3300;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700;color:#fff;letter-spacing:-1px
+  }
+  .snow-label{font-size:13px;font-weight:600;color:var(--text2);letter-spacing:1px}
+  .header-right{display:flex;align-items:center;gap:16px}
+  .live-pill{
+    display:flex;align-items:center;gap:6px;
+    background:rgba(6,214,160,0.1);border:1px solid rgba(6,214,160,0.3);
+    border-radius:20px;padding:4px 12px;font-size:12px;color:var(--accent4);font-weight:600
+  }
+  .live-dot{width:7px;height:7px;background:var(--accent4);border-radius:50%;animation:pulse 1.4s infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(0.8)}}
+  .header-date{font-size:12px;color:var(--text2)}
+
+  /* Filters Bar */
+  .filters-bar{
+    position:relative;z-index:10;
+    display:flex;align-items:center;gap:12px;padding:14px 32px;
+    background:rgba(11,18,32,0.8);border-bottom:1px solid var(--border);
+    flex-wrap:wrap
+  }
+  .filter-label{font-size:12px;color:var(--text2);font-weight:600;letter-spacing:.5px;margin-right:4px}
+  .filter-select{
+    background:var(--panel2);border:1px solid var(--border);color:var(--text);
+    font-family:'DM Sans',sans-serif;font-size:12px;padding:6px 12px;border-radius:6px;
+    cursor:pointer;outline:none;transition:border .2s
+  }
+  .filter-select:hover{border-color:var(--accent)}
+  .filter-btn{
+    padding:7px 16px;border-radius:6px;border:none;cursor:pointer;
+    font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;
+    background:linear-gradient(135deg,var(--accent),var(--accent3));color:#fff;
+    transition:opacity .2s
+  }
+  .filter-btn:hover{opacity:.85}
+  .filter-reset{
+    padding:7px 14px;border-radius:6px;border:1px solid var(--border);cursor:pointer;
+    font-family:'DM Sans',sans-serif;font-size:12px;font-weight:500;
+    background:transparent;color:var(--text2);transition:all .2s
+  }
+  .filter-reset:hover{border-color:var(--accent);color:var(--accent)}
+
+  /* KPI Strip */
+  .kpi-strip{
+    display:grid;grid-template-columns:repeat(5,1fr);gap:16px;
+    padding:20px 32px 0;position:relative;z-index:10
+  }
+  .kpi-card{
+    background:var(--panel);border:1px solid var(--border);border-radius:12px;
+    padding:18px 20px;position:relative;overflow:hidden;
+    transition:transform .2s,border-color .2s
+  }
+  .kpi-card:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .kpi-card::before{
+    content:'';position:absolute;top:0;left:0;right:0;height:3px;
+    border-radius:12px 12px 0 0
+  }
+  .kpi-card.blue::before{background:linear-gradient(90deg,var(--accent),#0077b6)}
+  .kpi-card.pink::before{background:linear-gradient(90deg,var(--accent2),#b5179e)}
+  .kpi-card.purple::before{background:linear-gradient(90deg,var(--accent3),#560bad)}
+  .kpi-card.green::before{background:linear-gradient(90deg,var(--accent4),#023047)}
+  .kpi-card.orange::before{background:linear-gradient(90deg,var(--warn),#e63946)}
+  .kpi-label{font-size:11px;color:var(--text2);font-weight:600;letter-spacing:.8px;text-transform:uppercase}
+  .kpi-val{font-family:'Rajdhani',sans-serif;font-size:38px;font-weight:700;line-height:1.1;margin:6px 0 2px}
+  .kpi-card.blue .kpi-val{color:var(--accent)}
+  .kpi-card.pink .kpi-val{color:var(--accent2)}
+  .kpi-card.purple .kpi-val{color:var(--accent3)}
+  .kpi-card.green .kpi-val{color:var(--accent4)}
+  .kpi-card.orange .kpi-val{color:var(--warn)}
+  .kpi-delta{font-size:11px;display:flex;align-items:center;gap:4px}
+  .kpi-delta.up{color:#06d6a0}.kpi-delta.down{color:var(--accent2)}
+  .kpi-icon{position:absolute;right:16px;top:16px;font-size:22px;opacity:.18}
+
+  /* Chart Grid */
+  .chart-grid{
+    display:grid;
+    grid-template-columns:1.4fr 1fr 1fr;
+    grid-template-rows:auto auto;
+    gap:16px;padding:20px 32px;position:relative;z-index:10
+  }
+  .chart-card{
+    background:var(--panel);border:1px solid var(--border);border-radius:12px;
+    padding:20px;position:relative;overflow:hidden
+  }
+  .chart-card.span2{grid-column:span 2}
+  .chart-card.wide{grid-column:1/-1}
+  .chart-title{
+    font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:600;
+    letter-spacing:.5px;margin-bottom:4px;color:var(--text)
+  }
+  .chart-sub{font-size:11px;color:var(--text2);margin-bottom:16px}
+  .chart-wrap{position:relative;width:100%}
+
+  /* Table */
+  .table-card{
+    background:var(--panel);border:1px solid var(--border);border-radius:12px;
+    padding:20px;margin:0 32px 24px;position:relative;z-index:10;overflow:hidden
+  }
+  .table-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  thead th{
+    background:var(--panel2);color:var(--text2);font-weight:600;
+    text-align:left;padding:10px 14px;font-size:11px;letter-spacing:.5px;
+    border-bottom:1px solid var(--border)
+  }
+  tbody tr{border-bottom:1px solid rgba(26,45,74,0.5);transition:background .15s}
+  tbody tr:hover{background:rgba(0,180,216,0.04)}
+  tbody td{padding:10px 14px;color:var(--text)}
+  .badge{
+    display:inline-block;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:600
+  }
+  .badge.new{background:rgba(0,180,216,0.15);color:var(--accent)}
+  .badge.open{background:rgba(247,37,133,0.15);color:var(--accent2)}
+  .badge.wip{background:rgba(123,47,255,0.15);color:var(--accent3)}
+  .badge.resolved{background:rgba(6,214,160,0.15);color:var(--accent4)}
+  .badge.closed{background:rgba(255,159,28,0.15);color:var(--warn)}
+  .prio-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+  .prio-dot.crit{background:#f72585}
+  .prio-dot.high{background:#ff9f1c}
+  .prio-dot.med{background:#00b4d8}
+  .prio-dot.low{background:#06d6a0}
+
+  /* Progress bars */
+  .prog-bar-wrap{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+  .prog-item{display:flex;align-items:center;gap:10px}
+  .prog-label{font-size:11px;color:var(--text2);width:80px;flex-shrink:0}
+  .prog-track{flex:1;height:6px;background:rgba(255,255,255,0.07);border-radius:3px;overflow:hidden}
+  .prog-fill{height:100%;border-radius:3px;transition:width 1s ease}
+  .prog-num{font-size:11px;color:var(--text2);width:28px;text-align:right;flex-shrink:0}
+
+  /* Glowing corner accents */
+  .chart-card::after,.table-card::after,.kpi-card::after{
+    content:'';position:absolute;bottom:0;right:0;
+    width:60px;height:60px;
+    background:radial-gradient(circle at bottom right,rgba(0,180,216,0.06),transparent 70%);
+    pointer-events:none
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo-area">
+    <div class="motherson-logo">
+      <div class="m-icon">M</div>
+      MOTHERSON
+    </div>
+    <div class="divider-v"></div>
+    <div class="snow-badge">
+      <div class="snow-icon">SN</div>
+      <div class="snow-label">ServiceNow ITSM</div>
+    </div>
+  </div>
+  <div style="text-align:center">
+    <div style="font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;letter-spacing:2px;color:var(--text)">TICKET MOVEMENT DASHBOARD</div>
+    <div style="font-size:11px;color:var(--text2);letter-spacing:1px">Real-Time Operations Intelligence</div>
+  </div>
+  <div class="header-right">
+    <div class="live-pill"><div class="live-dot"></div>LIVE</div>
+    <div class="header-date" id="hdate"></div>
+  </div>
+</div>
+
+<!-- FILTERS -->
+<div class="filters-bar">
+  <span class="filter-label">FILTERS</span>
+  <select class="filter-select" id="fTeam" onchange="applyFilters()">
+    <option value="all">All Teams</option>
+    <option value="infra">Infrastructure</option>
+    <option value="app">Application</option>
+    <option value="network">Network</option>
+    <option value="security">Security</option>
+  </select>
+  <select class="filter-select" id="fPriority" onchange="applyFilters()">
+    <option value="all">All Priorities</option>
+    <option value="critical">Critical</option>
+    <option value="high">High</option>
+    <option value="medium">Medium</option>
+    <option value="low">Low</option>
+  </select>
+  <select class="filter-select" id="fPeriod" onchange="applyFilters()">
+    <option value="30">Last 30 Days</option>
+    <option value="7">Last 7 Days</option>
+    <option value="90">Last 90 Days</option>
+    <option value="mtd">Month to Date</option>
+  </select>
+  <select class="filter-select" id="fStatus" onchange="applyFilters()">
+    <option value="all">All Statuses</option>
+    <option value="new">New</option>
+    <option value="open">Open</option>
+    <option value="wip">In Progress</option>
+    <option value="resolved">Resolved</option>
+    <option value="closed">Closed</option>
+  </select>
+  <select class="filter-select" id="fCategory" onchange="applyFilters()">
+    <option value="all">All Categories</option>
+    <option value="incident">Incident</option>
+    <option value="change">Change Request</option>
+    <option value="problem">Problem</option>
+    <option value="service">Service Request</option>
+  </select>
+  <button class="filter-btn" onclick="applyFilters()">Apply</button>
+  <button class="filter-reset" onclick="resetFilters()">Reset</button>
+</div>
+
+<!-- KPI STRIP -->
+<div class="kpi-strip">
+  <div class="kpi-card blue">
+    <div class="kpi-icon">🎫</div>
+    <div class="kpi-label">Total Tickets</div>
+    <div class="kpi-val">2,847</div>
+    <div class="kpi-delta up">▲ 12% vs last period</div>
+  </div>
+  <div class="kpi-card pink">
+    <div class="kpi-icon">🔥</div>
+    <div class="kpi-label">Open Tickets</div>
+    <div class="kpi-val">483</div>
+    <div class="kpi-delta down">▲ 8% vs last period</div>
+  </div>
+  <div class="kpi-card purple">
+    <div class="kpi-icon">⚙️</div>
+    <div class="kpi-label">In Progress</div>
+    <div class="kpi-val">321</div>
+    <div class="kpi-delta up">▼ 3% vs last period</div>
+  </div>
+  <div class="kpi-card green">
+    <div class="kpi-icon">✅</div>
+    <div class="kpi-label">Resolved</div>
+    <div class="kpi-val">1,896</div>
+    <div class="kpi-delta up">▲ 18% vs last period</div>
+  </div>
+  <div class="kpi-card orange">
+    <div class="kpi-icon">⏱️</div>
+    <div class="kpi-label">Avg. Resolution (hrs)</div>
+    <div class="kpi-val">4.2</div>
+    <div class="kpi-delta up">▼ 22% improved</div>
+  </div>
+</div>
+
+<!-- CHART GRID -->
+<div class="chart-grid">
+
+  <!-- Line Chart – Ticket trend -->
+  <div class="chart-card span2">
+    <div class="chart-title">Ticket Volume Trend</div>
+    <div class="chart-sub">Daily ticket inflow vs resolution over selected period</div>
+    <div class="chart-wrap" style="height:220px"><canvas id="trendChart"></canvas></div>
+  </div>
+
+  <!-- Donut – Status split -->
+  <div class="chart-card">
+    <div class="chart-title">Status Distribution</div>
+    <div class="chart-sub">Current ticket breakdown by status</div>
+    <div class="chart-wrap" style="height:180px"><canvas id="statusDonut"></canvas></div>
+  </div>
+
+  <!-- Bar – Priority -->
+  <div class="chart-card">
+    <div class="chart-title">Priority Breakdown</div>
+    <div class="chart-sub">Volume by severity level</div>
+    <div class="chart-wrap" style="height:200px"><canvas id="priorityBar"></canvas></div>
+    <div class="prog-bar-wrap" style="margin-top:14px">
+      <div class="prog-item">
+        <div class="prog-label">Critical</div>
+        <div class="prog-track"><div class="prog-fill" style="width:28%;background:var(--accent2)"></div></div>
+        <div class="prog-num">28%</div>
+      </div>
+      <div class="prog-item">
+        <div class="prog-label">High</div>
+        <div class="prog-track"><div class="prog-fill" style="width:42%;background:var(--warn)"></div></div>
+        <div class="prog-num">42%</div>
+      </div>
+      <div class="prog-item">
+        <div class="prog-label">Medium</div>
+        <div class="prog-track"><div class="prog-fill" style="width:20%;background:var(--accent)"></div></div>
+        <div class="prog-num">20%</div>
+      </div>
+      <div class="prog-item">
+        <div class="prog-label">Low</div>
+        <div class="prog-track"><div class="prog-fill" style="width:10%;background:var(--accent4)"></div></div>
+        <div class="prog-num">10%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pie – Category -->
+  <div class="chart-card">
+    <div class="chart-title">Category Split</div>
+    <div class="chart-sub">Incident / Change / Problem / SR</div>
+    <div class="chart-wrap" style="height:220px"><canvas id="categoryPie"></canvas></div>
+  </div>
+
+  <!-- Bar – Team load -->
+  <div class="chart-card wide">
+    <div class="chart-title">Team-wise Ticket Load</div>
+    <div class="chart-sub">Open vs In-Progress vs Resolved per support team</div>
+    <div class="chart-wrap" style="height:180px"><canvas id="teamBar"></canvas></div>
+  </div>
+
+</div>
+
+<!-- RECENT TICKETS TABLE -->
+<div class="table-card">
+  <div class="table-header">
+    <div>
+      <div class="chart-title" style="margin-bottom:2px">Recent Ticket Activity</div>
+      <div class="chart-sub" style="margin:0">Last 20 ticket movements across all teams</div>
+    </div>
+    <button class="filter-btn" style="font-size:11px;padding:6px 14px">Export CSV</button>
+  </div>
+  <table id="ticketTable">
+    <thead>
+      <tr>
+        <th>Ticket ID</th>
+        <th>Summary</th>
+        <th>Category</th>
+        <th>Priority</th>
+        <th>Assigned To</th>
+        <th>Status</th>
+        <th>Age (hrs)</th>
+        <th>SLA</th>
+      </tr>
+    </thead>
+    <tbody id="ticketBody"></tbody>
+  </table>
+</div>
+
+<script>
+// Date
+(function(){
+  const d=new Date();
+  document.getElementById('hdate').textContent=d.toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'})+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})
+})();
+
+// Chart defaults
+Chart.defaults.color='#7a95b8';
+Chart.defaults.font.family='DM Sans';
+Chart.defaults.plugins.legend.labels.boxWidth=10;
+Chart.defaults.plugins.legend.labels.padding=14;
+
+// --- Trend Line ---
+const trendCtx=document.getElementById('trendChart').getContext('2d');
+const days=['Apr 1','Apr 4','Apr 7','Apr 10','Apr 13','Apr 16','Apr 19','Apr 22','Apr 25'];
+const trendInflow=[82,97,74,110,88,134,102,91,118];
+const trendResolved=[65,84,70,98,80,115,95,88,105];
+new Chart(trendCtx,{
+  type:'line',
+  data:{
+    labels:days,
+    datasets:[
+      {label:'Inflow',data:trendInflow,borderColor:'#00b4d8',backgroundColor:'rgba(0,180,216,0.1)',fill:true,tension:.4,pointRadius:4,pointBackgroundColor:'#00b4d8'},
+      {label:'Resolved',data:trendResolved,borderColor:'#06d6a0',backgroundColor:'rgba(6,214,160,0.06)',fill:true,tension:.4,pointRadius:4,pointBackgroundColor:'#06d6a0'}
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{x:{grid:{color:'rgba(26,45,74,0.5)'}},y:{grid:{color:'rgba(26,45,74,0.5)'},beginAtZero:true}}}
+});
+
+// --- Status Donut ---
+const sdCtx=document.getElementById('statusDonut').getContext('2d');
+new Chart(sdCtx,{
+  type:'doughnut',
+  data:{
+    labels:['New','Open','In Progress','Resolved','Closed'],
+    datasets:[{data:[147,483,321,1896,0],backgroundColor:['#00b4d8','#f72585','#7b2fff','#06d6a0','#ff9f1c'],borderWidth:0,hoverOffset:6}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{position:'bottom',labels:{font:{size:10}}}}}
+});
+
+// --- Priority Bar ---
+const pbCtx=document.getElementById('priorityBar').getContext('2d');
+new Chart(pbCtx,{
+  type:'bar',
+  data:{
+    labels:['Critical','High','Medium','Low'],
+    datasets:[{data:[797,1196,570,284],backgroundColor:['#f72585','#ff9f1c','#00b4d8','#06d6a0'],borderRadius:4,borderSkipped:false}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:{color:'rgba(26,45,74,0.5)'},beginAtZero:true}}}
+});
+
+// --- Category Pie ---
+const cpCtx=document.getElementById('categoryPie').getContext('2d');
+new Chart(cpCtx,{
+  type:'pie',
+  data:{
+    labels:['Incident','Change Request','Problem','Service Request'],
+    datasets:[{data:[1138,512,284,913],backgroundColor:['#f72585','#7b2fff','#ff9f1c','#00b4d8'],borderWidth:0,hoverOffset:8}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:10}}}}}
+});
+
+// --- Team Bar ---
+const tbCtx=document.getElementById('teamBar').getContext('2d');
+new Chart(tbCtx,{
+  type:'bar',
+  data:{
+    labels:['Infrastructure','Application','Network','Security','Database','End User'],
+    datasets:[
+      {label:'Open',data:[134,98,72,54,43,82],backgroundColor:'#f72585',borderRadius:3},
+      {label:'In Progress',data:[87,74,55,41,32,62],backgroundColor:'#7b2fff',borderRadius:3},
+      {label:'Resolved',data:[512,387,295,198,142,362],backgroundColor:'#06d6a0',borderRadius:3}
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{x:{stacked:false,grid:{display:false}},y:{stacked:false,grid:{color:'rgba(26,45,74,0.5)'},beginAtZero:true}}}
+});
+
+// --- Table ---
+const tickets=[
+  {id:'INC0094821',summary:'Server timeout – Mumbai DC','cat':'Incident','prio':'critical','team':'Infrastructure','status':'open','age':3.2,'sla':'At Risk'},
+  {id:'CHG0023419',summary:'Firewall rule update – Pune','cat':'Change Request','prio':'high','team':'Network','status':'wip','age':8.5,'sla':'On Track'},
+  {id:'INC0094805',summary:'SAP login failure – Noida','cat':'Incident','prio':'critical','team':'Application','status':'new','age':0.8,'sla':'On Track'},
+  {id:'PRB0005312',summary:'Recurring VPN drops – South region','cat':'Problem','prio':'high','team':'Network','status':'wip','age':22.1,'sla':'At Risk'},
+  {id:'SCTASK009842',summary:'New laptop provisioning – R&D','cat':'Service Request','prio':'low','team':'End User','status':'resolved','age':14.0,'sla':'Met'},
+  {id:'INC0094799',summary:'Email server lag – HQ','cat':'Incident','prio':'medium','team':'Infrastructure','status':'open','age':5.6,'sla':'On Track'},
+  {id:'CHG0023388',summary:'DB schema migration – Prod','cat':'Change Request','prio':'critical','team':'Database','status':'wip','age':11.3,'sla':'At Risk'},
+  {id:'INC0094756',summary:'Endpoint AV failure – 23 nodes','cat':'Incident','prio':'high','team':'Security','status':'open','age':7.4,'sla':'At Risk'},
+  {id:'SCTASK009831',summary:'Access request – Finance portal','cat':'Service Request','prio':'medium','team':'Application','status':'resolved','age':9.0,'sla':'Met'},
+  {id:'INC0094744',summary:'MPLS link down – Pune 3','cat':'Incident','prio':'critical','team':'Network','status':'resolved','age':2.1,'sla':'Met'},
+];
+const tbody=document.getElementById('ticketBody');
+const slaColor={Met:'color:#06d6a0','On Track':'color:#00b4d8','At Risk':'color:#f72585'};
+tickets.forEach(t=>{
+  tbody.innerHTML+=`<tr>
+    <td style="color:var(--accent);font-weight:600">${t.id}</td>
+    <td>${t.summary}</td>
+    <td style="color:var(--text2)">${t.cat}</td>
+    <td><span class="prio-dot ${t.prio}"></span>${t.prio.charAt(0).toUpperCase()+t.prio.slice(1)}</td>
+    <td style="color:var(--text2)">${t.team}</td>
+    <td><span class="badge ${t.status}">${t.status==='wip'?'In Progress':t.status.charAt(0).toUpperCase()+t.status.slice(1)}</span></td>
+    <td style="text-align:right">${t.age}</td>
+    <td style="${slaColor[t.sla]||'color:var(--text2)'}; font-weight:600">${t.sla}</td>
+  </tr>`;
+});
+
+// Filters (UI feedback only – in real app would refetch)
+function applyFilters(){
+  const team=document.getElementById('fTeam').value;
+  const prio=document.getElementById('fPriority').value;
+  document.querySelectorAll('#ticketBody tr').forEach(row=>{
+    const teamCell=row.cells[4]?.textContent.toLowerCase()||'';
+    const prioCell=row.cells[3]?.textContent.toLowerCase()||'';
+    const showTeam=team==='all'||teamCell.includes(team==='infra'?'infra':team);
+    const showPrio=prio==='all'||prioCell.includes(prio);
+    row.style.display=(showTeam&&showPrio)?'':'none';
+  });
+}
+function resetFilters(){
+  ['fTeam','fPriority','fPeriod','fStatus','fCategory'].forEach(id=>{document.getElementById(id).selectedIndex=0});
+  document.querySelectorAll('#ticketBody tr').forEach(r=>r.style.display='');
+}
+</script>
+</body>
+</html>
